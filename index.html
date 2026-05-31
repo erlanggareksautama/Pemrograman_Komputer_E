@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebGIS Tingkat Kehijauan</title>
+
+    <!-- LEAFLET CSS -->
+    <link rel="stylesheet"
+        href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+    <style>
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* LEGENDA */
+
+        .legend {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            line-height: 30px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+            font-family: Arial;
+        }
+
+        .legend h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+
+        .legend i {
+            width: 25px;
+            height: 25px;
+            float: left;
+            margin-right: 10px;
+            opacity: 0.9;
+        }
+
+        /* LOGO UNDIP */
+
+        .logo-undip {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+
+        .logo-undip img {
+            width: 80px;
+        }
+
+        .title-box {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(255,255,255,0.96);
+            padding: 10px 12px;
+            border-radius: 10px;
+            box-shadow: 0 0 14px rgba(0,0,0,0.22);
+            font-family: Arial, sans-serif;
+            font-size: 11px;
+            line-height: 1.3;
+            max-width: 680px;
+            width: calc(100% - 48px);
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .title-box {
+            animation: titlePulse 0.8s ease-out;
+        }
+
+        .fruit-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            width: 260px;
+            background: rgba(255,255,255,0.96);
+            border-radius: 16px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.25);
+            padding: 16px;
+            font-family: Arial, sans-serif;
+            color: #222;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .fruit-panel h3 {
+            margin: 0 0 10px;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .fruit-panel.updated {
+            transform: translateY(-3px);
+            box-shadow: 0 0 26px rgba(0,0,0,0.28);
+        }
+
+        .fruit-list.animated .fruit-item {
+            opacity: 0;
+            transform: scale(0.92);
+            animation: fruitPop 0.35s ease forwards var(--delay, 0s), float 3s ease-in-out infinite calc(var(--delay, 0s) + 0.35s);
+        }
+
+        .info-panel {
+            position: absolute;
+            top: 120px;
+            left: 20px;
+            z-index: 1000;
+            width: 200px;
+            background: rgba(255,255,255,0.96);
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+            padding: 12px;
+            font-family: Arial, sans-serif;
+            color: #222;
+            animation: slideInLeft 0.6s ease-out;
+        }
+
+        .info-panel h3 {
+            margin: 8px 0 5px 0;
+            font-size: 12px;
+            font-weight: bold;
+            border-bottom: 1px solid #006400;
+            padding-bottom: 4px;
+        }
+
+        .info-panel h3:first-child {
+            margin-top: 0;
+        }
+
+        .info-panel ul {
+            margin: 0;
+            padding-left: 16px;
+            font-size: 10px;
+            line-height: 1.3;
+        }
+
+        .info-panel li {
+            margin-bottom: 2px;
+        }
+
+        .fruit-list {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .fruit-item {
+            width: 52px;
+            text-align: center;
+            font-size: 10px;
+            line-height: 1.2;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .fruit-circle {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            display: block;
+            margin: 0 auto 4px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+        }
+
+        .fruit-circle.brown { background: #8B4513; }
+        .fruit-circle.pink { background: #ff69b4; }
+        .fruit-circle.yellow { background: #ffd700; }
+
+        .fruit-note {
+            margin-top: 10px;
+            text-align: center;
+            font-size: 12px;
+            color: #555;
+        }
+
+        .leaflet-popup-content-wrapper {
+            opacity: 0;
+            transform: scale(0.92);
+            animation: popupAppear 0.25s ease-out forwards;
+        }
+
+        .leaflet-popup-tip {
+            animation: popupTip 0.25s ease-out forwards;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        @keyframes fruitPop {
+            from { opacity: 0; transform: scale(0.92); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes slideDown {
+            from { transform: translate(-50%, -20px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+
+        @keyframes titlePulse {
+            0% { transform: translate(-50%, 0) scale(0.98); opacity: 0.6; }
+            50% { transform: translate(-50%, 0) scale(1.02); opacity: 1; }
+            100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        }
+
+        @keyframes slideInLeft {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes popupAppear {
+            from { opacity: 0; transform: scale(0.92); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes popupTip {
+            from { transform: translateY(-10px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Welcome overlay styles */
+        .welcome-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .welcome-card {
+            background: white;
+            padding: 24px 28px;
+            border-radius: 12px;
+            max-width: 560px;
+            width: calc(100% - 48px);
+            text-align: center;
+            box-shadow: 0 6px 30px rgba(0,0,0,0.25);
+            transform: translateY(6px);
+            animation: cardIn 0.35s ease forwards;
+        }
+
+        .welcome-card h2 { margin: 0 0 8px; font-size: 20px; }
+        .welcome-card p { margin: 0 0 14px; color: #444; font-size: 14px; }
+        .welcome-btn { background:#006400; color:#fff; padding:8px 14px; border-radius:8px; border:0; cursor:pointer; }
+
+        @keyframes cardIn { from { opacity: 0; transform: translateY(10px) scale(0.98);} to { opacity:1; transform: translateY(0) scale(1);} }
+
+    </style>
+</head>
+
+<body>
+
+    <!-- WELCOME OVERLAY -->
+    <div id="welcome-overlay" class="welcome-overlay" style="display:none;">
+        <div class="welcome-card">
+            <h2>Selamat datang di WEBGIS PETANI BUAH SEMARANG</h2>
+            <p>Temukan rekomendasi tanaman buah berbasis NDMI untuk wilayah Semarang.
+            Klik <strong>Mulai</strong> untuk melihat peta.</p>
+            <button class="welcome-btn" id="welcome-close">Mulai</button>
+        </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <div class="title-box">WEBGIS PETANI BUAH SEMARANG — LAHAN NDMI</div>
+
+    <!-- COMBINED INFO PANEL -->
+    <div class="info-panel">
+        <h3>Panduan Singkat</h3>
+        <ul>
+            <li>Klik area <span style="color:#006400;font-weight:bold;">Hijau Tua</span> atau <span style="color:#7CFC00;font-weight:bold;">Hijau Muda</span>.</li>
+            <li>Popup muncul untuk menampilkan kondisi lahan dan rekomendasi buah.</li>
+            <li>Kuning/Oranye/Merah berarti area padat bangunan atau fasilitas, kurang cocok tanam.</li>
+            <li>NDMI menunjukkan kelembapan dan kehijauan lahan dari citra satelit.</li>
+        </ul>
+
+        <h3>Parameter Preferensi Buah</h3>
+        <ul>
+            <li>Indeks NDMI</li>
+            <li>Suhu lingkungan</li>
+            <li>pH tanah</li>
+            <li>Topografi</li>
+            <li>Jenis tanah</li>
+        </ul>
+    </div>
+
+    <!-- LOGO UNDIP -->
+    <div class="logo-undip">
+        <img src="https://upload.wikimedia.org/wikipedia/id/2/29/Undip.png">
+    </div>
+
+    <!-- FRUIT PANEL -->
+    <div class="fruit-panel" id="fruit-panel">
+        <h3>Preferensi Buah Pilihan</h3>
+        <div class="fruit-list" id="fruit-list">
+            <div class="fruit-item">
+                <div style="font-size:32px; margin-bottom:6px;">🍌</div>
+                Pisang
+            </div>
+            <div class="fruit-item">
+                <div style="font-size:32px; margin-bottom:6px;">🥭</div>
+                Mangga
+            </div>
+            <div class="fruit-item">
+                <div style="font-size:32px; margin-bottom:6px;">🍓</div>
+                Stroberi
+            </div>
+        </div>
+        <div class="fruit-note" id="fruit-note">Klik area Hijau Tua atau Hijau Muda untuk melihat rekomendasi buah.</div>
+    </div>
+
+    <!-- LEAFLET JS -->
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <script>
+
+        // Welcome overlay behavior (require explicit click to start)
+        (function(){
+            function showWelcome(){
+                var el = document.getElementById('welcome-overlay');
+                if (!el) return;
+                el.style.display = 'flex';
+                try{ document.body.style.overflow = 'hidden'; }catch(e){}
+            }
+
+            function hideWelcome(){
+                var el = document.getElementById('welcome-overlay');
+                if (!el) return;
+                el.style.display = 'none';
+                try{ document.body.style.overflow = ''; }catch(e){}
+            }
+
+            document.addEventListener('DOMContentLoaded', function(){
+                showWelcome();
+                var btn = document.getElementById('welcome-close');
+                if (btn) {
+                    btn.addEventListener('click', function(){ hideWelcome(); btn.blur(); });
+                    // focus so keyboard users can activate Start
+                    try{ btn.focus(); }catch(e){}
+                }
+                // intentionally do NOT auto-close; user must click Mulai
+            });
+        })();
+
+        // =====================================
+        // MEMBUAT MAP
+        // =====================================
+
+        var map = L.map('map');
+
+        // =====================================
+        // BASEMAP OPENSTREETMAP
+        // =====================================
+
+        var osm = L.tileLayer(
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+                attribution: '&copy; OpenStreetMap'
+            }
+        );
+
+        // =====================================
+        // GOOGLE SATELLITE
+        // =====================================
+
+        var googleSat = L.tileLayer(
+            'https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+            {
+                maxZoom: 20,
+                subdomains:['mt0','mt1','mt2','mt3']
+            }
+        );
+
+        // Default basemap
+        googleSat.addTo(map);
+
+        // =====================================
+        // WARNA BERDASARKAN GRIDCODE
+        // =====================================
+
+        function getColor(gridcode) {
+
+            return gridcode == 1 ? '#FF0000' :   // Merah
+                   gridcode == 2 ? '#FFA500' :   // Orange
+                   gridcode == 3 ? '#FFFF00' :   // Kuning
+                   gridcode == 4 ? '#7CFC00' :   // Hijau Muda
+                   gridcode == 5 ? '#006400' :   // Hijau Tua
+                                       '#808080';
+        }
+
+        // Attribute mapping for popups (used only for gridcode 4 and 5)
+        function getAttributes(gridcode) {
+            if (gridcode === 5) {
+                return {
+                    soil: 'Lempung berhumus (Loam)',
+                    ph: '6.0 - 7.0',
+                    temp: '24 - 28',
+                    topo: 'Pegunungan / Dataran Tinggi',
+                    recommended: ['Pisang', 'Mangga', 'Jambu', 'Nangka', 'Alpukat', 'Durian', 'Kelengkeng', 'Markisa', 'Stroberi', 'Pear', 'Apel', 'Sawo', 'Duku', 'Leci']
+                };
+            }
+
+            if (gridcode === 4) {
+                return {
+                    soil: 'Gembur campuran',
+                    ph: '5.5 - 6.5',
+                    temp: '22 - 26',
+                    topo: 'Dataran Rendah',
+                    recommended: ['Pepaya', 'Belimbing', 'Sirsak', 'Jeruk', 'Rambutan', 'Manggis', 'Kelapa', 'Matoa', 'Semangka', 'Melon', 'Salak', 'Jambu Air', 'Anggur', 'Sawo', 'Duku', 'Leci']
+                };
+            }
+
+            return {
+                soil: 'Data tidak tersedia',
+                ph: '-',
+                temp: '-',
+                topo: '-',
+                recommended: []
+            };
+        }
+
+        // Create deterministic unique recommendations per feature
+        function hashString(s) {
+            var h = 0;
+            if (!s) return 0;
+            for (var i = 0; i < s.length; i++) {
+                h = ((h << 5) - h) + s.charCodeAt(i);
+                h |= 0;
+            }
+            return Math.abs(h);
+        }
+
+        function getUniqueRecommendations(feature, baseList, count, offset) {
+            if (!baseList || !baseList.length) return [];
+            var fid = feature.properties && feature.properties.fid;
+            var seed = 0;
+            if (typeof fid === 'number' && !isNaN(fid)) seed = fid;
+            else if (typeof fid === 'string' && fid.match(/^\d+$/)) seed = Number(fid);
+            else seed = hashString(JSON.stringify(feature.geometry || feature.properties || ''));
+
+            offset = typeof offset === 'number' ? Math.abs(offset) : 0;
+            var result = [];
+            var n = Math.min(count, baseList.length);
+            for (var i = 0; i < n; i++) {
+                var idx = (seed + offset + i * 2) % baseList.length;
+                if (result.indexOf(baseList[idx]) === -1) result.push(baseList[idx]);
+            }
+            return result;
+        }
+
+        var fruitImages = {
+            'Pisang': '🍌',
+            'Mangga': '🥭',
+            'Jambu': '🔴',
+            'Nangka': '🟡',
+            'Alpukat': '🥑',
+            'Durian': '🌰',
+            'Kelengkeng': '🍒',
+            'Markisa': '🟨',
+            'Stroberi': '🍓',
+            'Pear': '🍐',
+            'Apel': '🍎',
+            'Sawo': '🟤',
+            'Duku': '🟠',
+            'Leci': '🔴',
+            'Pepaya': '🟠',
+            'Belimbing': '⭐',
+            'Sirsak': '🟢',
+            'Jeruk': '🍊',
+            'Rambutan': '🟤',
+            'Manggis': '🟣',
+            'Kelapa': '🥥',
+            'Matoa': '🟤',
+            'Semangka': '🍉',
+            'Melon': '🟡',
+            'Salak': '🟤',
+            'Jambu Air': '🔴',
+            'Anggur': '🍇',
+            'default': '🍎'
+        };
+
+        function getFruitImage(name) {
+            return fruitImages[name] || fruitImages.default;
+        }
+
+        function updateFruitPanel(recs) {
+            var list = document.getElementById('fruit-list');
+            var note = document.getElementById('fruit-note');
+            list.innerHTML = '';
+            if (!recs || !recs.length) {
+                note.textContent = 'Klik area Hijau Tua atau Hijau Muda untuk melihat rekomendasi buah.';
+                return;
+            }
+            recs.forEach(function(name, index) {
+                var item = document.createElement('div');
+                item.className = 'fruit-item';
+                item.style.setProperty('--delay', (index * 0.06) + 's');
+                var emoji = document.createElement('div');
+                emoji.style.fontSize = '32px';
+                emoji.style.marginBottom = '6px';
+                emoji.textContent = getFruitImage(name);
+                var label = document.createElement('div');
+                label.textContent = name;
+                label.style.fontSize = '12px';
+                label.style.fontWeight = '500';
+                item.appendChild(emoji);
+                item.appendChild(label);
+                list.appendChild(item);
+            });
+            list.classList.remove('animated');
+            void list.offsetWidth;
+            list.classList.add('animated');
+            note.textContent = 'Daftar buah rekomendasi untuk area yang diklik.';
+            document.getElementById('fruit-panel').classList.add('updated');
+            setTimeout(function() {
+                document.getElementById('fruit-panel').classList.remove('updated');
+            }, 350);
+        }
+
+        // =====================================
+        // LOAD GEOJSON
+        // =====================================
+
+        fetch('GEOJSON2.0.geojson')
+
+        .then(response => response.json())
+
+        .then(data => {
+
+            // =====================================
+            // TAMPILKAN GEOJSON
+            // =====================================
+
+            var geojsonLayer = L.geoJSON(data, {
+
+                // STYLE
+                style: function(feature) {
+
+                    return {
+
+                        color: 'black',
+                        weight: 0.5,
+
+                        fillColor:
+                            getColor(feature.properties.gridcode),
+
+                        fillOpacity: 0.8
+                    };
+                },
+
+                // POPUP: only enable for gridcode 4 (Hijau Muda) and 5 (Hijau Tua)
+                onEachFeature: function(feature, layer) {
+                    var grid = feature.properties && feature.properties.gridcode;
+
+                    // accept '4'/'5' as strings or numbers
+                    if (grid == 4 || grid == 5) {
+                        var attrs = getAttributes(Number(grid));
+                        if (!layer._popupIndex && layer._popupIndex !== 0) {
+                            layer._popupIndex = 0;
+                        }
+
+                        layer.on('click', function(e) {
+                            var recs = getUniqueRecommendations(feature, attrs.recommended, Math.min(5, attrs.recommended.length), layer._popupIndex);
+                            layer._popupIndex = (layer._popupIndex + 1) % attrs.recommended.length;
+                            var plants = recs.length ? recs.join(', ') : 'Tidak ada rekomendasi';
+
+                            var content =
+                                '<b>FID:</b> ' + (feature.properties.fid || '-') + '<br>' +
+                                '<b>GRIDCODE:</b> ' + grid + '<hr>' +
+                                '<b>Jenis Tanah:</b> ' + attrs.soil + '<br>' +
+                                '<b>pH Tanah:</b> ' + attrs.ph + '<br>' +
+                                '<b>Suhu Lingkungan:</b> ' + attrs.temp + ' °C<br>' +
+                                '<b>Topografi:</b> ' + attrs.topo + '<br>' +
+                                '<b>Rekomendasi Tanaman Buah:</b> ' + plants;
+
+                            updateFruitPanel(recs);
+                            L.popup({maxWidth: 400})
+                                .setLatLng(e.latlng)
+                                .setContent(content)
+                                .openOn(map);
+                        });
+                    }
+                    // other gridcodes remain non-interactive (no popup)
+                }
+
+            }).addTo(map);
+
+            // =====================================
+            // ZOOM OTOMATIS
+            // =====================================
+
+            map.fitBounds(geojsonLayer.getBounds());
+
+            // =====================================
+            // LAYER CONTROL
+            // =====================================
+
+            var baseMaps = {
+
+                "OpenStreetMap": osm,
+                "Google Satellite": googleSat
+            };
+
+            var overlayMaps = {
+
+                "Tingkat Kehijauan": geojsonLayer
+            };
+
+            L.control.layers(baseMaps, overlayMaps).addTo(map);
+
+        })
+
+        .catch(error => {
+
+            console.log(error);
+
+            alert("GeoJSON gagal dibaca");
+
+        });
+
+        // =====================================
+        // LEGENDA
+        // =====================================
+
+        var legend = L.control({position: 'topright'});
+
+        legend.onAdd = function () {
+
+            var div = L.DomUtil.create('div', 'legend');
+
+            div.innerHTML +=
+                '<h3>Tingkat Kehijauan</h3>';
+
+            // PALING ATAS
+            div.innerHTML +=
+                '<i style="background:#006400"></i> Kehijauan Tinggi<br>';
+
+            div.innerHTML +=
+                '<i style="background:#7CFC00"></i> Kehijauan Sedang<br>';
+
+            div.innerHTML +=
+                '<i style="background:#FFFF00"></i> Kehijauan Rendah<br>';
+
+            div.innerHTML +=
+                '<i style="background:#FFA500"></i> Kehijauan Sangat Rendah<br>';
+
+            // PALING BAWAH
+            div.innerHTML +=
+                '<i style="background:#FF0000"></i> Lahan Tidak Bervegetasi<br>';
+
+            return div;
+        };
+
+        legend.addTo(map);
+
+    </script>
+
+</body>
+</html>

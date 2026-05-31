@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebGIS Tingkat Kehijauan</title>
+
+    <!-- LEAFLET CSS -->
+    <link rel="stylesheet"
+        href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+    <style>
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* LEGENDA */
+
+        .legend {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            line-height: 30px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+            font-family: Arial;
+        }
+
+        .legend h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+
+        .legend i {
+            width: 25px;
+            height: 25px;
+            float: left;
+            margin-right: 10px;
+            opacity: 0.9;
+        }
+
+        /* LOGO UNDIP */
+
+        .logo-undip {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+        }
+
+        .logo-undip img {
+            width: 80px;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- LOGO UNDIP -->
+    <div class="logo-undip">
+        <img src="https://upload.wikimedia.org/wikipedia/id/2/29/Undip.png">
+    </div>
+
+    <!-- LEAFLET JS -->
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <script>
+
+        // =====================================
+        // MEMBUAT MAP
+        // =====================================
+
+        var map = L.map('map');
+
+        // =====================================
+        // BASEMAP OPENSTREETMAP
+        // =====================================
+
+        var osm = L.tileLayer(
+            'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+                attribution: '&copy; OpenStreetMap'
+            }
+        );
+
+        // =====================================
+        // GOOGLE SATELLITE
+        // =====================================
+
+        var googleSat = L.tileLayer(
+            'https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+            {
+                maxZoom: 20,
+                subdomains:['mt0','mt1','mt2','mt3']
+            }
+        );
+
+        // Default basemap
+        googleSat.addTo(map);
+
+        // =====================================
+        // WARNA BERDASARKAN GRIDCODE
+        // =====================================
+
+        function getColor(gridcode) {
+
+            return gridcode == 1 ? '#FF0000' :   // Merah
+                   gridcode == 2 ? '#FFA500' :   // Orange
+                   gridcode == 3 ? '#FFFF00' :   // Kuning
+                   gridcode == 4 ? '#7CFC00' :   // Hijau Muda
+                   gridcode == 5 ? '#006400' :   // Hijau Tua
+                                       '#808080';
+        }
+
+        // =====================================
+        // LOAD GEOJSON
+        // =====================================
+
+        fetch('GEOJSON2.0.geojson')
+
+        .then(response => response.json())
+
+        .then(data => {
+
+            // =====================================
+            // TAMPILKAN GEOJSON
+            // =====================================
+
+            var geojsonLayer = L.geoJSON(data, {
+
+                // STYLE
+                style: function(feature) {
+
+                    return {
+
+                        color: 'black',
+                        weight: 0.5,
+
+                        fillColor:
+                            getColor(feature.properties.gridcode),
+
+                        fillOpacity: 0.8
+                    };
+                },
+
+                // POPUP
+                onEachFeature: function(feature, layer) {
+
+                    layer.bindPopup(
+
+                        "<b>FID:</b> "
+                        + feature.properties.fid
+                        + "<br><br>" +
+
+                        "<b>GRIDCODE:</b> "
+                        + feature.properties.gridcode
+                    );
+                }
+
+            }).addTo(map);
+
+            // =====================================
+            // ZOOM OTOMATIS
+            // =====================================
+
+            map.fitBounds(geojsonLayer.getBounds());
+
+            // =====================================
+            // LAYER CONTROL
+            // =====================================
+
+            var baseMaps = {
+
+                "OpenStreetMap": osm,
+                "Google Satellite": googleSat
+            };
+
+            var overlayMaps = {
+
+                "Tingkat Kehijauan": geojsonLayer
+            };
+
+            L.control.layers(baseMaps, overlayMaps).addTo(map);
+
+        })
+
+        .catch(error => {
+
+            console.log(error);
+
+            alert("GeoJSON gagal dibaca");
+
+        });
+
+        // =====================================
+        // LEGENDA
+        // =====================================
+
+        var legend = L.control({position: 'topright'});
+
+        legend.onAdd = function () {
+
+            var div = L.DomUtil.create('div', 'legend');
+
+            div.innerHTML +=
+                '<h3>Tingkat Kehijauan</h3>';
+
+            // PALING ATAS
+            div.innerHTML +=
+                '<i style="background:#006400"></i> Kehijauan Tinggi<br>';
+
+            div.innerHTML +=
+                '<i style="background:#7CFC00"></i> Kehijauan Sedang<br>';
+
+            div.innerHTML +=
+                '<i style="background:#FFFF00"></i> Kehijauan Rendah<br>';
+
+            div.innerHTML +=
+                '<i style="background:#FFA500"></i> Kehijauan Sangat Rendah<br>';
+
+            // PALING BAWAH
+            div.innerHTML +=
+                '<i style="background:#FF0000"></i> Lahan Tidak Bervegetasi<br>';
+
+            return div;
+        };
+
+        legend.addTo(map);
+
+    </script>
+
+</body>
+</html>
